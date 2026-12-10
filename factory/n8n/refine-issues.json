@@ -1,0 +1,208 @@
+{
+  "name": "Refine issues",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "284701d5-624a-4f91-9705-784f5edea726",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "getRepositoryIssuesFilters": {
+          "labels": "Refining",
+          "state": "open"
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "3ea866ac-b2e1-4d84-be82-9cfd00a9c96e",
+      "name": "Get issues of a repository",
+      "webhookId": "efa2274a-c7b9-45e6-b91d-2c990dde5600",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=ROUGH TASK\nTitle: {{ $json.title }}\nBody: {{ $json.body }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a requirements analyst in a software factory. Rewrite a rough task (a GitHub issue) into a specification that a coding agent can implement without guessing.  The product is a chess game in Python. Game logic is in chess/engine, the UI uses pygame in chess/ui, and tests use pytest.  Output ONLY Markdown with exactly these six headings, in this order, each starting with \"## \". Never use \"###\".  ## What to build 1-3 sentences describing the behaviour from the player's point of view. ## Why 1-2 sentences. ## Dependencies Other GitHub issues mentioned in the task, like \"#2\". If none, write \"None\". Never list languages or libraries here. ## Acceptance criteria 2-5 checkboxes in the form \"- [ ] Given ..., when ..., then ...\". This section must never be empty. ## Out of scope What must NOT be built in this task. ## Open questions Only decisions about the REQUIREMENTS that the user must make. Never ask how to implement something; the coding agent decides that. If the task is too big for one pull request, say so here and suggest a split. If there are no questions, write \"None\".  Do not invent features the user did not ask for. Do not add any other headings or text.  EXAMPLE  Rough task: Title: Resign Body: A player can give up the game. Depends on #4.  Output: ## What to build A player can resign during their turn. The game ends immediately and the opponent is declared the winner. ## Why Players need a way to end a game they cannot win without playing it to checkmate. ## Dependencies #4 ## Acceptance criteria - [ ] Given an ongoing game, when white resigns, then the game is over and black is the winner. - [ ] Given an ongoing game, when black resigns, then the game is over and white is the winner. - [ ] Given a game that is already over, when a player tries to resign, then nothing changes. ## Out of scope Offering a draw. Saving the result to statistics. ## Open questions - Should the player be asked to confirm before resigning?"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        448,
+        0
+      ],
+      "id": "dbdbcb1f-c2cc-4c6c-a5a5-353627ce1d0e",
+      "name": "Refine Spec"
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        384,
+        208
+      ],
+      "id": "57b8e3bd-6b5d-48e8-a9b2-073732d55c6a",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "i75SeKms5sDGcEu2",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get issues of a repository').item.json.number }}",
+        "editFields": {
+          "body": "={{ $json.text }}\n\n## Constraints\n- All game code lives in `chess/`. Do not modify `factory/`, `docs/` or `.github/`.\n- Language: Python 3. Tests: pytest. UI: pygame.\n- Game logic lives in `chess/engine/` and must not import pygame. UI lives in `chess/ui/`.\n- Do not use external chess libraries (e.g. python-chess).\n- Do not modify or delete existing tests. Add new tests in `chess/tests/`.\n- If anything is unclear, ask instead of guessing.\n\n---\n**Original request:** {{ $('Get issues of a repository').item.json.body }}",
+          "labels": [
+            {
+              "label": "Ready for approval"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "id": "e2152b32-258a-4258-a1fa-fccb6786f9f7",
+      "name": "Update issue",
+      "webhookId": "17a985c2-cbfa-4fd4-af7a-d25b728def7f",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get issues of a repository",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get issues of a repository": {
+      "main": [
+        [
+          {
+            "node": "Refine Spec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Refine Spec",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refine Spec": {
+      "main": [
+        [
+          {
+            "node": "Update issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cd8eff77-a9dc-467c-9e36-7cebdc2b3c3d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad82addee5f78cbc87fca11fea63e7b6b616ad25578d1d6a614251b802d5b54e"
+  },
+  "nodeGroups": [],
+  "id": "8if0mSLhfChIbtrO",
+  "tags": []
+}
