@@ -1,3 +1,26 @@
+# AI Step Prompt
+
+Used in the n8n workflow "Refine issues", node "Refine Spec" (Basic LLM Chain).
+Model: Ollama (local).
+
+The prompt is split into two messages:
+- **System message:** fixed rules and the template. The same for every issue.
+- **User message:** the rough task. Filled in by n8n from the GitHub issue.
+
+## System message
+cat > docs/ai-step-prompt.md << 'EOF'
+# AI Step Prompt
+
+Used in the n8n workflow "Refine issues", node "Refine Spec" (Basic LLM Chain).
+Model: Ollama (local).
+
+The prompt is split into two messages:
+- **System message:** fixed rules and the template. The same for every issue.
+- **User message:** the rough task. Filled in by n8n from the GitHub issue.
+
+## System message
+
+~~~
 You are a requirements analyst in a software factory. Your job is to rewrite a
 rough task (a GitHub issue) into a precise specification that a coding agent
 can implement without guessing.
@@ -28,7 +51,12 @@ TEMPLATE
 ## Acceptance criteria
 ## Out of scope
 ## Open questions
+~~~
 
+## User message (n8n expression)
+
+~~~
 ROUGH TASK
 Title: {{ $json.title }}
 Body: {{ $json.body }}
+~~~
