@@ -90,7 +90,20 @@ def save_wip(issue: int, note: str) -> None:
     sh("git", "checkout", "main")
 
 
-def build_prompt(issue: int, title: str, body: str, answer: Optional[str]) -> str:
+def build_prompt(issue: int, title: str, body: str, answer: Optional[str],
+                 question: Optional[str], resumed: bool) -> str:
+    if answer and not resumed:
+        # The runner was restarted and lost the conversation: give full context again.
+        return (
+            f"Continue GitHub issue #{issue}: {title}\n\n"
+            f"SPECIFICATION:\n{body}\n\n"
+            f"Earlier you asked: {question or '(question not available)'}\n"
+            f"The human answered: {answer}\n\n"
+            "Your earlier work is already on the branch. Follow CLAUDE.md. "
+            "Do NOT run git or gh; the factory commits, pushes and opens the pull request. "
+            "When you are done, write the pull request description described in CLAUDE.md "
+            "and end with exactly one STATUS line."
+        )
     if answer:
         return (
             f"The human answered your question about issue #{issue}:\n\n{answer}\n\n"
@@ -168,11 +181,12 @@ def open_pull_request(issue: int, title: str, description: str, tests: str, flag
 
 # ---------------------------------------------------------------- the job
 
-def run_job(issue: int, title: str, body: str, answer: Optional[str], session_id: Optional[str]) -> None:
+def run_job(issue: int, title: str, body: str, answer: Optional[str], question: Optional[str],
+            session_id: Optional[str]) -> None:
     """Runs in a background thread."""
     try:
         prepare_branch(issue)
-        result = run_agent(build_prompt(issue, title, body, answer), session_id)
+        result = run_agent(build_prompt(issue, title, body, answer, question, bool(session_id)), session_id)
         update(issue, session_id=result.get("session_id"))
 
         if result.get("is_error"):
@@ -251,6 +265,7 @@ def start_job():
     data = request.get_json(force=True)
     issue = int(data["issue"])
     answer = data.get("answer") or None
+    question = data.get("question") or None
     with lock:
         if is_busy():
             return jsonify(error="busy"), 409
@@ -260,7 +275,7 @@ def start_job():
                        "session_id": session_id}
     threading.Thread(
         target=run_job,
-        args=(issue, data.get("title", ""), data.get("body", ""), answer, session_id),
+        args=(issue, data.get("title", ""), data.get("body", ""), answer, question, session_id),
         daemon=True,
     ).start()
     # Answer immediately; the work continues in the background.

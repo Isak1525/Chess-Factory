@@ -2,6 +2,13 @@
   "name": "Start builds",
   "nodes": [
     {
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -11,17 +18,22 @@
             }
           ]
         }
-      },
-      "name": "Schedule Trigger",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.4,
-      "position": [
-        -1152,
-        208
-      ],
-      "id": "24e283c8-788d-44d3-8fcc-92f174a7a63e"
+      }
     },
     {
+      "name": "Get Approved Issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      },
       "parameters": {
         "resource": "repository",
         "owner": {
@@ -42,24 +54,16 @@
           "labels": "Approved",
           "state": "open"
         }
-      },
-      "name": "Get Approved Issues",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        -928,
-        208
-      ],
-      "id": "1e5a2e6e-09ca-4a0d-8f7e-202938a06a98",
-      "webhookId": "7b860b12-76dc-45d8-9b2d-82ebd6e1423a",
-      "credentials": {
-        "githubApi": {
-          "id": "7qJmsPqdWBOs1CR4",
-          "name": "GitHub account"
-        }
       }
     },
     {
+      "name": "Only my issues",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -70,7 +74,7 @@
           },
           "conditions": [
             {
-              "id": "a1b2c3d4-0001-4000-8000-000000000001",
+              "id": "0a5e0000-0000-4000-8000-000000000002",
               "leftValue": "={{ $json.user.login }}",
               "rightValue": "Isak1525",
               "operator": {
@@ -82,36 +86,39 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "name": "Only my issues",
-      "type": "n8n-nodes-base.filter",
-      "typeVersion": 2.2,
-      "position": [
-        -704,
-        208
-      ],
-      "id": "7b69d695-beb4-4a7f-95b6-d8879d799d71"
+      }
     },
     {
-      "parameters": {},
       "name": "One at a time",
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
       "position": [
-        -480,
-        208
+        660,
+        0
       ],
-      "id": "6abc2838-7fca-4fd2-be28-65e7aee67dfe"
+      "parameters": {
+        "maxItems": 1
+      }
     },
     {
+      "name": "Get comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      },
       "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:8765/jobs",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"issue\": {{ $json.number }},\n  \"title\": {{ JSON.stringify($json.title) }},\n  \"body\": {{ JSON.stringify($json.body) }}\n}",
+        "method": "GET",
+        "url": "=https://api.github.com/repos/Isak1525/Chess-Factory/issues/{{ $json.number }}/comments?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
         "options": {
           "response": {
             "response": {
@@ -120,23 +127,48 @@
             }
           }
         }
-      },
+      }
+    },
+    {
       "name": "Start job",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -272,
-        208
+        1100,
+        0
       ],
-      "id": "34928f74-0b75-4263-a4ea-21017a8dfc71",
       "credentials": {
         "httpHeaderAuth": {
           "id": "vb7LnMgsN3lSiZqN",
           "name": "Header Auth account 2"
         }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"issue\": {{ $('One at a time').item.json.number }},\n  \"title\": {{ JSON.stringify($('One at a time').item.json.title) }},\n  \"body\": {{ JSON.stringify($('One at a time').item.json.body) }},\n  \"question\": {{ JSON.stringify((() => { const c = $('Get comments').item.json.body || []; const q = c.filter(x => x.body.startsWith('🤖 **Agent question')).pop(); return q ? q.body.replace('🤖 **Agent question:**', '').split('_Reply with')[0].trim() : null; })()) }},\n  \"answer\": {{ JSON.stringify((() => { const c = $('Get comments').item.json.body || []; let q = -1; c.forEach((x, i) => { if (x.body.startsWith('🤖 **Agent question')) q = i; }); if (q < 0) return null; const a = c.slice(q + 1).filter(x => x.user.login === 'Isak1525' && !x.body.startsWith('🤖')).map(x => x.body); return a.length ? a.join('\\n\\n') : null; })()) }}\n}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
       }
     },
     {
+      "name": "Started?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -147,7 +179,7 @@
           },
           "conditions": [
             {
-              "id": "a1b2c3d4-0002-4000-8000-000000000002",
+              "id": "0a5e0000-0000-4000-8000-000000000003",
               "leftValue": "={{ $json.statusCode }}",
               "rightValue": 202,
               "operator": {
@@ -160,17 +192,22 @@
         },
         "looseTypeValidation": true,
         "options": {}
-      },
-      "name": "Started?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        -48,
-        208
-      ],
-      "id": "8fc00b68-b909-47da-9859-a0a46db5c67c"
+      }
     },
     {
+      "name": "Set Building",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        -100
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      },
       "parameters": {
         "operation": "edit",
         "owner": {
@@ -195,25 +232,9 @@
             }
           ]
         }
-      },
-      "name": "Set Building",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        176,
-        96
-      ],
-      "id": "485612f8-57dd-443b-ab7f-f4cb8cddff4e",
-      "webhookId": "f4efc35e-5a3f-435e-a3dd-732dc0b0fa43",
-      "credentials": {
-        "githubApi": {
-          "id": "7qJmsPqdWBOs1CR4",
-          "name": "GitHub account"
-        }
       }
     }
   ],
-  "pinData": {},
   "connections": {
     "Schedule Trigger": {
       "main": [
@@ -252,6 +273,17 @@
       "main": [
         [
           {
+            "node": "Get comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get comments": {
+      "main": [
+        [
+          {
             "node": "Start job",
             "type": "main",
             "index": 0
@@ -282,16 +314,8 @@
       ]
     }
   },
-  "active": false,
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "timezone": "Europe/Copenhagen"
   },
-  "versionId": "cf08df96-ee07-4a6f-84c2-165207d8b0ef",
-  "meta": {
-    "instanceId": "ad82addee5f78cbc87fca11fea63e7b6b616ad25578d1d6a614251b802d5b54e"
-  },
-  "nodeGroups": [],
-  "id": "gPGTpy1Pt3p20yjf",
-  "tags": []
+  "pinData": {}
 }
