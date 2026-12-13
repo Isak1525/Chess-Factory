@@ -1,0 +1,530 @@
+{
+  "name": "Check builds",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1136,
+        208
+      ],
+      "id": "fbb642d1-6c56-4696-a3fd-7f4ef0387189"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "getRepositoryIssuesFilters": {
+          "labels": "Building",
+          "state": "open"
+        }
+      },
+      "name": "Get Building Issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -928,
+        208
+      ],
+      "id": "451614da-14b5-416f-aed0-316c9da00d26",
+      "webhookId": "5c17e1c4-f319-4d71-a698-b3facf22c2d8",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8765/jobs/{{ $json.number }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Get job status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -704,
+        208
+      ],
+      "id": "7c6dfb28-5257-4f83-b36e-a193b88d819d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "vb7LnMgsN3lSiZqN",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c0ffee00-0000-4000-8000-000000000001",
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c0ffee00-0000-4000-8000-000000000002",
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "question",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "question"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c0ffee00-0000-4000-8000-000000000003",
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "stuck",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "c0ffee00-0000-4000-8000-000000000004",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 400,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "stuck"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Status?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -480,
+        208
+      ],
+      "id": "2a119071-a3b6-4651-8de3-1bfc1bb678fd"
+    },
+    {
+      "parameters": {
+        "operation": "createComment",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "body": "=🤖 **Agent finished.**\n\nPull request: {{ $('Get job status').item.json.body.pr_url || 'none' }}\n\n{{ $('Get job status').item.json.body.message || '' }}"
+      },
+      "name": "Comment PR",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "736ec300-afab-470a-b55e-5f3f192ecee2",
+      "webhookId": "eef434de-ae3b-4f49-8e17-f25bbe28cfb1",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Your QA"
+            }
+          ]
+        }
+      },
+      "name": "Set Your QA",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "770b14eb-4ae6-450f-b9d1-5d41c88d5a38",
+      "webhookId": "6a597575-a2b9-45f5-ac9b-6bd098c90b27",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createComment",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "body": "=🤖 **Agent question:**\n\n{{ $('Get job status').item.json.body.question }}\n\n_Reply with a comment to answer. The agent restarts with your answer._"
+      },
+      "name": "Comment question",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        208
+      ],
+      "id": "c6bbc0f2-124f-4b7d-8098-18f58a117660",
+      "webhookId": "60cb4820-ddc6-49a3-9b62-bb25e0f31fa6",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Waiting for you"
+            }
+          ]
+        }
+      },
+      "name": "Set Waiting for you",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        208
+      ],
+      "id": "9ebee0f6-c651-4a40-a012-c1791143693b",
+      "webhookId": "9227a42f-6098-45df-b716-23545d07e44a",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createComment",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "body": "=🤖 **Agent stuck:** {{ $('Get job status').item.json.statusCode == 404 ? 'The runner has no record of this job (was it restarted?)' : ($('Get job status').item.json.body.reason || 'unknown reason') }}"
+      },
+      "name": "Comment stuck",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        400
+      ],
+      "id": "b4a6aedf-ab52-40d8-a3e1-d33f6322220e",
+      "webhookId": "a6663aef-4d66-49a1-a4b7-4fefd6bda54b",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('Get Building Issues').item.json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Stuck"
+            }
+          ]
+        }
+      },
+      "name": "Set Stuck",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        400
+      ],
+      "id": "fb0ba190-912a-4e93-984f-3c187ebcd514",
+      "webhookId": "c63751e6-556f-4656-90f7-88d7c767cb98",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Building Issues": {
+      "main": [
+        [
+          {
+            "node": "Get job status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get job status": {
+      "main": [
+        [
+          {
+            "node": "Status?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status?": {
+      "main": [
+        [
+          {
+            "node": "Comment PR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comment question",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comment stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment PR": {
+      "main": [
+        [
+          {
+            "node": "Set Your QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment question": {
+      "main": [
+        [
+          {
+            "node": "Set Waiting for you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment stuck": {
+      "main": [
+        [
+          {
+            "node": "Set Stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ee368f6b-c45c-4ca4-9624-5a88704d9549",
+  "meta": {
+    "instanceId": "ad82addee5f78cbc87fca11fea63e7b6b616ad25578d1d6a614251b802d5b54e"
+  },
+  "nodeGroups": [],
+  "id": "FHd3zspmzD4ZMdF7",
+  "tags": []
+}

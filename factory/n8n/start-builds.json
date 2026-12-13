@@ -1,0 +1,297 @@
+{
+  "name": "Start builds",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1152,
+        208
+      ],
+      "id": "24e283c8-788d-44d3-8fcc-92f174a7a63e"
+    },
+    {
+      "parameters": {
+        "resource": "repository",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "getRepositoryIssuesFilters": {
+          "labels": "Approved",
+          "state": "open"
+        }
+      },
+      "name": "Get Approved Issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        -928,
+        208
+      ],
+      "id": "1e5a2e6e-09ca-4a0d-8f7e-202938a06a98",
+      "webhookId": "7b860b12-76dc-45d8-9b2d-82ebd6e1423a",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1b2c3d4-0001-4000-8000-000000000001",
+              "leftValue": "={{ $json.user.login }}",
+              "rightValue": "Isak1525",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Only my issues",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -704,
+        208
+      ],
+      "id": "7b69d695-beb4-4a7f-95b6-d8879d799d71"
+    },
+    {
+      "parameters": {},
+      "name": "One at a time",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        208
+      ],
+      "id": "6abc2838-7fca-4fd2-be28-65e7aee67dfe"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"issue\": {{ $json.number }},\n  \"title\": {{ JSON.stringify($json.title) }},\n  \"body\": {{ JSON.stringify($json.body) }}\n}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Start job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -272,
+        208
+      ],
+      "id": "34928f74-0b75-4263-a4ea-21017a8dfc71",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "vb7LnMgsN3lSiZqN",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1b2c3d4-0002-4000-8000-000000000002",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 202,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Started?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -48,
+        208
+      ],
+      "id": "8fc00b68-b909-47da-9859-a0a46db5c67c"
+    },
+    {
+      "parameters": {
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "Isak1525",
+          "mode": "list",
+          "cachedResultName": "Isak1525",
+          "cachedResultUrl": "https://github.com/Isak1525"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Chess-Factory",
+          "mode": "list",
+          "cachedResultName": "Chess-Factory",
+          "cachedResultUrl": "https://github.com/Isak1525/Chess-Factory"
+        },
+        "issueNumber": "={{ $('One at a time').item.json.number }}",
+        "editFields": {
+          "labels": [
+            {
+              "label": "Building"
+            }
+          ]
+        }
+      },
+      "name": "Set Building",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        176,
+        96
+      ],
+      "id": "485612f8-57dd-443b-ab7f-f4cb8cddff4e",
+      "webhookId": "f4efc35e-5a3f-435e-a3dd-732dc0b0fa43",
+      "credentials": {
+        "githubApi": {
+          "id": "7qJmsPqdWBOs1CR4",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Approved Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved Issues": {
+      "main": [
+        [
+          {
+            "node": "Only my issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only my issues": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [
+          {
+            "node": "Start job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start job": {
+      "main": [
+        [
+          {
+            "node": "Started?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Started?": {
+      "main": [
+        [
+          {
+            "node": "Set Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cf08df96-ee07-4a6f-84c2-165207d8b0ef",
+  "meta": {
+    "instanceId": "ad82addee5f78cbc87fca11fea63e7b6b616ad25578d1d6a614251b802d5b54e"
+  },
+  "nodeGroups": [],
+  "id": "gPGTpy1Pt3p20yjf",
+  "tags": []
+}
