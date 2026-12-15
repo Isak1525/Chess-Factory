@@ -1,7 +1,8 @@
 """Move rules for the six piece types.
 
-Only basic piece movement is covered here. Check, castling, en passant and
-promotion are handled elsewhere (or not yet).
+Moves that would leave the mover's own king in check are not legal. If the
+moving colour has no king on the board, no such filtering is done. Castling,
+en passant and promotion are not handled (yet).
 """
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
@@ -88,17 +89,11 @@ def _pawn(board: "Board", rank: int, file: int, color: Color) -> List[Tuple[int,
     return result
 
 
-def legal_moves(board: "Board", square: str) -> List[str]:
-    """Return the legal destination squares for the piece on ``square``.
-
-    Returns an empty list if the square is empty. Squares are given in
-    algebraic notation and sorted (file, then rank).
-    """
-    rank, file = parse_square(square)
+def _pseudo_targets(board: "Board", rank: int, file: int) -> List[Tuple[int, int]]:
+    """Destinations by piece movement alone, ignoring whether the king is left in check."""
     piece = _at(board, rank, file)
     if piece is None:
         return []
-
     color = piece.color
     kind = piece.type
     if kind == PieceType.PAWN:
@@ -113,8 +108,93 @@ def legal_moves(board: "Board", square: str) -> List[str]:
         targets = _slides(board, rank, file, color, BISHOP_DIRS)
     else:  # QUEEN
         targets = _slides(board, rank, file, color, ROOK_DIRS + BISHOP_DIRS)
+    return targets
 
+
+def _opponent(color: Color) -> Color:
+    return Color.BLACK if color == Color.WHITE else Color.WHITE
+
+
+def _attacks(board: "Board", rank: int, file: int) -> List[Tuple[int, int]]:
+    """Squares the piece on (rank, file) attacks (pawns attack diagonally only)."""
+    piece = _at(board, rank, file)
+    if piece is None:
+        return []
+    if piece.type != PieceType.PAWN:
+        return _pseudo_targets(board, rank, file)
+    direction = 1 if piece.color == Color.WHITE else -1
+    r = rank + direction
+    return [(r, file + df) for df in (-1, 1) if _on_board(r, file + df)]
+
+
+def is_square_attacked(board: "Board", rank: int, file: int, by: Color) -> bool:
+    """True if any piece of colour ``by`` attacks the square (rank, file)."""
+    for r in range(8):
+        for f in range(8):
+            piece = _at(board, r, f)
+            if piece is not None and piece.color == by and (rank, file) in _attacks(board, r, f):
+                return True
+    return False
+
+
+def _king_squares(board: "Board", color: Color) -> List[Tuple[int, int]]:
+    king = Piece(color, PieceType.KING)
+    return [(r, f) for r in range(8) for f in range(8) if _at(board, r, f) == king]
+
+
+def has_king(board: "Board", color: Color) -> bool:
+    """True if ``color`` has a king on the board."""
+    return bool(_king_squares(board, color))
+
+
+def is_in_check(board: "Board", color: Color) -> bool:
+    """True if a king of ``color`` is attacked. False if ``color`` has no king."""
+    enemy = _opponent(color)
+    return any(is_square_attacked(board, r, f, enemy) for r, f in _king_squares(board, color))
+
+
+def _leaves_king_in_check(
+    board: "Board", sr: int, sf: int, tr: int, tf: int, color: Color
+) -> bool:
+    """Try the move on the board, test for check, then undo it."""
+    moving = board.grid[sr][sf]
+    captured = board.grid[tr][tf]
+    board.grid[tr][tf] = moving
+    board.grid[sr][sf] = None
+    try:
+        return is_in_check(board, color)
+    finally:
+        board.grid[sr][sf] = moving
+        board.grid[tr][tf] = captured
+
+
+def legal_moves(board: "Board", square: str) -> List[str]:
+    """Return the legal destination squares for the piece on ``square``.
+
+    Returns an empty list if the square is empty. Squares are given in
+    algebraic notation and sorted (file, then rank). Moves that would leave
+    the mover's own king in check are excluded.
+    """
+    rank, file = parse_square(square)
+    piece = _at(board, rank, file)
+    if piece is None:
+        return []
+    targets = [
+        (r, f)
+        for r, f in _pseudo_targets(board, rank, file)
+        if not _leaves_king_in_check(board, rank, file, r, f, piece.color)
+    ]
     return sorted(_name(r, f) for r, f in targets)
+
+
+def has_legal_moves(board: "Board", color: Color) -> bool:
+    """True if any piece of ``color`` has at least one legal move."""
+    for r in range(8):
+        for f in range(8):
+            piece = _at(board, r, f)
+            if piece is not None and piece.color == color and legal_moves(board, _name(r, f)):
+                return True
+    return False
 
 
 def is_legal_move(board: "Board", source: str, target: str) -> bool:
