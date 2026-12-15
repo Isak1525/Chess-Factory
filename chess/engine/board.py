@@ -1,7 +1,10 @@
 """Chess board model: 8x8 grid with pieces in their standard starting positions."""
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
+
+if TYPE_CHECKING:  # pragma: no cover
+    from chess.engine.status import Result
 
 
 class Color(Enum):
@@ -120,3 +123,33 @@ class Board:
         from chess.engine.moves import make_move
 
         return make_move(self, source, target)
+
+    def is_in_check(self, color: Color) -> bool:
+        """True if ``color``'s king is attacked."""
+        from chess.engine.status import is_in_check
+
+        return is_in_check(self, color)
+
+    def is_checkmate(self, color: Color) -> bool:
+        """True if ``color`` is in check and has no legal moves."""
+        from chess.engine.status import is_checkmate
+
+        return is_checkmate(self, color)
+
+    def is_stalemate(self, color: Color) -> bool:
+        """True if ``color`` is not in check but has no legal moves."""
+        from chess.engine.status import is_stalemate
+
+        return is_stalemate(self, color)
+
+    def result(self, color: Color) -> Optional["Result"]:
+        """Game result (``Result``) when ``color`` is to move, or None."""
+        from chess.engine.status import result
+
+        return result(self, color)
+
+    def winner(self, color: Color) -> Optional[Color]:
+        """Winning colour if ``color`` is checkmated, otherwise None."""
+        from chess.engine.status import winner
+
+        return winner(self, color)
