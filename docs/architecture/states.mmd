@@ -1,0 +1,16 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Ideas: I write a rough issue
+  Ideas --> Refining: I pick it
+  Refining --> ReadyForApproval: n8n + AI step
+  ReadyForApproval --> Approved: I review and approve
+  Approved --> Building: n8n starts runner
+  Building --> WaitingForYou: agent asks
+  WaitingForYou --> Approved: I answer
+  Building --> Stuck: fails / tests fail / >30 min
+  Building --> YourQA: PR opened
+  YourQA --> Done: I review and merge
+  Done --> [*]
+  ReadyForApproval: Ready for approval
+  WaitingForYou: Waiting for you
+  YourQA: Your QA

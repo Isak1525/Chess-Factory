@@ -1,0 +1,47 @@
+digraph G {
+  graph [rankdir=LR, compound=true, nodesep=0.45, ranksep=0.9, pad=0.4, fontname="Inter", fontsize=15, bgcolor="white", splines=spline];
+  node  [shape=box, style="rounded,filled", fontname="Inter", fontsize=13, margin="0.22,0.12", penwidth=1.4];
+  edge  [fontname="Inter", fontsize=11.5, color="#444444", fontcolor="#333333", penwidth=1.3, arrowsize=0.8];
+
+  me [label=<<b>Me</b><br/><font point-size="11">write issues · approve specs<br/>answer questions · review + merge</font>>, fillcolor="#FDE7C7", color="#C77700", shape=box];
+
+  subgraph cluster_gh {
+    label=<<b>GitHub</b><br/><font point-size="11">public repo</font>>; style="rounded,filled"; fillcolor="#F2F5FA"; color="#3B5B8C";
+    issues [label=<<b>Issues + labels</b><br/><font point-size="11">one label = state of a task</font>>, fillcolor="#E1E9F5", color="#3B5B8C"];
+    comments [label=<<b>Comments</b><br/><font point-size="11">🤖 agent questions · my answers</font>>, fillcolor="#E1E9F5", color="#3B5B8C"];
+    prs [label=<<b>Pull requests</b><br/><font point-size="11">issue-N → main</font>>, fillcolor="#E1E9F5", color="#3B5B8C"];
+  }
+
+  subgraph cluster_n8n {
+    label=<<b>n8n</b><br/><font point-size="11">Docker · orchestrator · polls GitHub on a schedule</font>>; style="rounded,filled"; fillcolor="#FDF1F4"; color="#B4325A";
+    w1 [label=<<b>Refine issues</b><br/><font point-size="11">Refining → Ready for approval</font>>, fillcolor="#FBE3E8", color="#B4325A"];
+    w2 [label=<<b>Start builds</b><br/><font point-size="11">Approved → Building</font>>, fillcolor="#FBE3E8", color="#B4325A"];
+    w3 [label=<<b>Check builds</b><br/><font point-size="11">Building → Your QA / Waiting for you / Stuck</font>>, fillcolor="#FBE3E8", color="#B4325A"];
+    {rank=same; w1; w2; w3; w4;}
+    w1 -> w2 -> w3 -> w4 [style=invis];
+    w4 [label=<<b>Check answers</b><br/><font point-size="11">Waiting for you → Approved</font>>, fillcolor="#FBE3E8", color="#B4325A"];
+  }
+
+  llm [label=<<b>Ollama · llama3.2</b><br/><font point-size="11">AI step: rough task → spec</font>>, fillcolor="#EFE6FA", color="#6A3FB5"];
+
+  subgraph cluster_mac {
+    label=<<b>My Mac</b><br/><font point-size="11">host</font>>; style="rounded,filled"; fillcolor="#F1F8F2"; color="#2E7D4F";
+    runner [label=<<b>Runner</b><br/><font point-size="11">Python · Flask</font><br/><font point-size="11">127.0.0.1:8765 · shared token<br/>branch · run agent · diff + pytest<br/>commit · push · open PR</font>>, fillcolor="#E3F2E6", color="#2E7D4F"];
+    agent [label=<<b>Claude Code</b><br/><font point-size="11">claude -p · dontAsk<br/>may only read/edit + run pytest<br/>no git · no gh · no web</font>>, fillcolor="#EFE6FA", color="#6A3FB5"];
+    ws [label=<<b>Working copy</b><br/><font point-size="11">chess/ · CLAUDE.md · .venv</font>>, fillcolor="#E3F2E6", color="#2E7D4F"];
+  }
+
+  me -> issues [label="rough issues, labels"];
+  me -> comments [label="answers"];
+  me -> prs [label="review + merge"];
+
+  issues -> w2 [dir=both, label="poll labels / set labels", lhead=cluster_n8n, ltail=cluster_gh, minlen=2];
+  w1 -> llm [label="prompt"];
+  w2 -> runner [label="POST /jobs"];
+  w3 -> runner [label="GET /jobs/N"];
+  runner -> agent [label="spec (+ answer)"];
+  agent -> ws [label="edits chess/\nends with STATUS"];
+  runner -> ws [label="git diff · pytest", constraint=false, style=dashed];
+  runner -> prs [label="git push · gh pr create", constraint=false];
+
+}
