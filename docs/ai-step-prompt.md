@@ -72,4 +72,4 @@ Body: {{ $json.body }}
 | v1 | Rules + template incl. constraints in one prompt | First version | `notes/ai-step-v1-output.md`: empty acceptance criteria, 4 of 6 constraints lost, wrong dependencies |
 | v2 | Split system/user message, few-shot example, guidance under each heading, constraints moved to n8n | Fix v1 failures; make fixed rules deterministic | `notes/ai-step-v2-llama-output.md`: structure correct, content limited by 3B model |
 
-Models: llama3.2 (3B, local via Ollama) for v1 and v2. OpenAI planned next.
+Model: llama3.2 (3B, local via Ollama) for v1 and v2, and for all five tasks run through the factory. A larger model (e.g. OpenAI) was not tried; it is listed as future work.
