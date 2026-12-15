@@ -82,3 +82,41 @@ class Board:
     def pieces(self) -> List[Piece]:
         """Return all pieces currently on the board."""
         return [p for rank in self.grid for p in rank if p is not None]
+
+    @classmethod
+    def empty(cls) -> "Board":
+        """Return a board with no pieces on it."""
+        board = cls()
+        board.clear()
+        return board
+
+    def clear(self) -> None:
+        """Remove all pieces from the board."""
+        self.grid = [[None] * self.SIZE for _ in range(self.SIZE)]
+
+    def set(self, square: str, piece: Optional[Piece]) -> None:
+        """Place ``piece`` on ``square`` (or empty it with None)."""
+        rank, file = parse_square(square)
+        self.grid[rank][file] = piece
+
+    def legal_moves(self, square: str) -> List[str]:
+        """Return the legal destination squares for the piece on ``square``."""
+        from chess.engine.moves import legal_moves
+
+        return legal_moves(self, square)
+
+    def is_legal_move(self, source: str, target: str) -> bool:
+        """True if the piece on ``source`` may move to ``target``."""
+        from chess.engine.moves import is_legal_move
+
+        return is_legal_move(self, source, target)
+
+    def move(self, source: str, target: str) -> Optional[Piece]:
+        """Make a legal move and return the captured piece, if any.
+
+        Raises ``IllegalMoveError`` (a ``ValueError``) and leaves the board
+        unchanged if the move is not legal.
+        """
+        from chess.engine.moves import make_move
+
+        return make_move(self, source, target)
